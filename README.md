@@ -1,6 +1,7 @@
 # WebSerial API 演示
 
 此项目通过 Docker 提供一个带 HTTPS 的 WebSerial 演示界面。容器内使用 Nginx，将 HTTP 自动重定向到 HTTPS，并加载自签名证书，方便在 Chromium 内核浏览器中启用 Web Serial API。
+![alt text](images/image.png)
 
 ## 1. 仓库文件说明
 
