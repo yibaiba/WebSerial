@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>串口调试工具 · Web Serial API</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap');
+
+        :root {
+            --bg: #f4f7fb;
+            --card: #fff;
+            --chip: #eff3ff;
+            --border: #e2e6f0;
+            --border-strong: #ced4e1;
+            --text: #1f2a37;
+            --muted: #7b88a8;
+            --primary: #1860ff;
+            --primary-dark: #1247c7;
+            --success: #00b386;
+            --danger: #ff4d4f;
+            --warning: #ffb020;
+            --shadow: 0 25px 70px rgba(15, 23, 42, 0.08);
+        }
+
+        .baud-quick-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .baud-legend {
+            margin-bottom: 0.35rem;
+            color: var(--muted);
+        }
+
+        .baud-chip {
+            border: 1px solid var(--border-strong);
+            border-radius: 999px;
+            padding: 0.35rem 0.9rem;
+            background: #fff;
+            color: var(--muted);
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .baud-chip.active {
+            background: var(--primary);
+            color: #fff;
+            border-color: var(--primary);
+            box-shadow: 0 6px 18px rgba(24, 96, 255, 0.18);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: 'Manrope', 'Noto Sans SC', 'PingFang SC', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+        }
+
+        button,
+        select,
+        input,
+        textarea {
+            font-family: inherit;
+        }
+
+        header.hero {
+            background: linear-gradient(135deg, #0f1c3f 0%, #1247c7 60%, #2f74ff 100%);
+            color: #fff;
+            padding: clamp(2.5rem, 5vw, 4rem) clamp(1.5rem, 5vw, 4rem) 3rem;
+            border-bottom-right-radius: 32px;
+            border-bottom-left-radius: 32px;
+            box-shadow: var(--shadow);
+        }
+
+        .hero-content {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .hero-content h1 {
+            font-size: clamp(2rem, 4vw, 3rem);
+            margin-bottom: 0.5rem;
+            letter-spacing: 0.08em;
+        }
+
+        .hero-subtitle {
+            margin-top: 0;
+            color: rgba(255, 255, 255, 0.75);
+            font-size: 1rem;
+        }
+
+        .hero-meta {
+            margin-top: 1.5rem;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+            align-items: center;
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.35rem 0.9rem;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--danger);
+        }
+
+        .status-dot.connected {
+            background: var(--success);
+        }
+
+        .hero-stats {
+            display: flex;
+            gap: 1.25rem;
+            flex-wrap: wrap;
+            font-size: 0.95rem;
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .hero-stats strong {
+            color: #fff;
+        }
+
+        main {
+            position: relative;
+            z-index: 1;
+            margin-top: -2rem;
+            padding: 0 clamp(1.5rem, 5vw, 4rem) 4rem;
+        }
+
+        .grid {
+            display: grid;
+            gap: 1.5rem;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            margin-top: 1.5rem;
+        }
+
+        .card {
+            background: var(--card);
+            border-radius: 18px;
+            box-shadow: 0 10px 35px rgba(15, 23, 42, 0.09);
+            padding: 1.5rem;
+            border: 1px solid var(--border);
+        }
+
+        .card h2 {
+            margin: 0 0 1.25rem;
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .section-label {
+            font-weight: 600;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 0.9rem;
+        }
+
+        .form-grid .full-span {
+            grid-column: 1 / -1;
+        }
+
+        label {
+            font-size: 0.85rem;
+            color: var(--muted);
+            display: block;
+            margin-bottom: 0.3rem;
+        }
+
+        select,
+        input,
+        textarea {
+            width: 100%;
+            padding: 0.65rem 0.75rem;
+            border-radius: 10px;
+            border: 1px solid var(--border-strong);
+            background: #fff;
+            transition: border 0.2s ease;
+        }
+
+        select:focus,
+        input:focus,
+        textarea:focus {
+            border-color: var(--primary);
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(24, 96, 255, 0.15);
+        }
+
+        textarea {
+            min-height: 140px;
+            resize: vertical;
+        }
+
+        .btn {
+            border: none;
+            border-radius: 10px;
+            padding: 0.65rem 1.2rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.35rem;
+        }
+
+        .btn:disabled {
+            cursor: not-allowed;
+            background: #d7dce7;
+            color: #8c95b2;
+            box-shadow: none;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: #fff;
+            box-shadow: 0 10px 25px rgba(24, 96, 255, 0.25);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: var(--primary-dark);
+            transform: translateY(-1px);
+        }
+
+        .btn-outline {
+            border: 1px solid var(--border-strong);
+            background: #fff;
+            color: var(--text);
+        }
+
+        .btn-danger {
+            background: var(--danger);
+            color: #fff;
+        }
+
+        .btn-success {
+            background: var(--success);
+            color: #fff;
+        }
+
+        .btn-chip {
+            padding: 0.4rem 0.75rem;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            border: 1px solid var(--border-strong);
+            background: #fff;
+            color: var(--muted);
+        }
+
+        .config-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.6rem;
+            margin-top: 1rem;
+        }
+
+        .send-toolbar,
+        .receive-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 0.75rem;
+        }
+
+        .view-tabs {
+            display: inline-flex;
+            background: #edf1ff;
+            padding: 0.2rem;
+            border-radius: 999px;
+        }
+
+        .tab-btn {
+            border: none;
+            background: transparent;
+            padding: 0.35rem 0.85rem;
+            border-radius: 999px;
+            font-weight: 600;
+            color: var(--muted);
+            cursor: pointer;
+        }
+
+        .tab-btn.active {
+            background: #fff;
+            color: var(--primary);
+            box-shadow: 0 6px 18px rgba(24, 96, 255, 0.15);
+        }
+
+        .toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            font-size: 0.85rem;
+            color: var(--muted);
+        }
+
+        .toggle input {
+            appearance: none;
+            width: 34px;
+            height: 20px;
+            border-radius: 999px;
+            background: #cfd3df;
+            position: relative;
+            outline: none;
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+
+        .toggle input::after {
+            content: '';
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #fff;
+            top: 2px;
+            left: 2px;
+            transition: transform 0.2s ease;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+        }
+
+        .toggle input:checked {
+            background: var(--primary);
+        }
+
+        .toggle input:checked::after {
+            transform: translateX(14px);
+        }
+
+        .receive-output {
+            border: 1px solid var(--border-strong);
+            border-radius: 14px;
+            padding: 1rem;
+            background: #0f1116;
+            color: #f8fafc;
+            min-height: 210px;
+            font-family: 'Fira Code', Consolas, SFMono-Regular, monospace;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+
+        .receive-output.empty {
+            color: rgba(255, 255, 255, 0.45);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .receive-output mark {
+            background: rgba(255, 255, 0, 0.35);
+            color: inherit;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .waveform-toolbar {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            margin-bottom: 0.75rem;
+        }
+
+        canvas {
+            width: 100%;
+            height: 220px;
+            border-radius: 14px;
+            background: #0f1116;
+        }
+
+        .history-panel {
+            margin-top: 0.75rem;
+            border-top: 1px dashed var(--border);
+            padding-top: 0.75rem;
+            display: none;
+        }
+
+        .history-panel.visible {
+            display: block;
+        }
+
+        .history-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            max-height: 120px;
+            overflow-y: auto;
+            font-size: 0.9rem;
+            color: var(--muted);
+        }
+
+        .history-list li {
+            padding: 0.35rem 0;
+            border-bottom: 1px dashed var(--border);
+        }
+
+        footer {
+            text-align: center;
+            color: var(--muted);
+            font-size: 0.85rem;
+            padding: 2rem 1rem 3rem;
+        }
+
+        @media (max-width: 720px) {
+            header.hero {
+                border-radius: 0 0 24px 24px;
+            }
+
+            .card {
+                padding: 1.1rem;
+            }
+
+            .receive-output {
+                min-height: 160px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="hero">
+        <div class="hero-content">
+            <p class="status-pill">
+                基于 Web Serial API · 支持 Windows / macOS / Linux
+            </p>
+            <h1>串口调试工具</h1>
+            <p class="hero-subtitle">无需安装驱动，浏览器即可快速完成串口数据调试、发送与可视化。</p>
+            <div class="hero-meta">
+                <span class="status-pill">
+                    <span class="status-dot" id="statusDot"></span>
+                    <span id="statusText">未连接</span>
+                </span>
+                <div class="hero-stats">
+                    <span>接收：<strong id="bytesReceived">0 字节</strong></span>
+                    <span>发送：<strong id="bytesSent">0 字节</strong></span>
+                    <span>速率：<strong id="speed">0 B/s</strong></span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <div class="grid">
+            <section class="card" aria-labelledby="config-title">
+                <h2 id="config-title">⚙️ 串口配置</h2>
+                <div class="form-grid">
+                    <div>
+                        <label for="portSelect">串口设备</label>
+                        <select id="portSelect">
+                            <option value="" disabled selected>点击下方按钮扫描端口</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="baudRate">波特率</label>
+                        <select id="baudRate">
+                            <option value="300">300</option>
+                            <option value="1200">1200</option>
+                            <option value="2400">2400</option>
+                            <option value="4800">4800</option>
+                            <option value="9600">9600</option>
+                            <option value="19200">19200</option>
+                            <option value="38400">38400</option>
+                            <option value="57600">57600</option>
+                            <option value="115200" selected>115200</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="customBaud">自定义波特率</label>
+                        <input type="number" id="customBaud" placeholder="输入数值" min="50" max="4000000">
+                    </div>
+                    <div class="full-span">
+                        <p class="baud-legend">常用波特率快速选择</p>
+                        <div class="baud-quick-list" id="baudQuickList">
+                            <button type="button" class="baud-chip" data-baud="300">300</button>
+                            <button type="button" class="baud-chip" data-baud="1200">1200</button>
+                            <button type="button" class="baud-chip" data-baud="2400">2400</button>
+                            <button type="button" class="baud-chip" data-baud="4800">4800</button>
+                            <button type="button" class="baud-chip" data-baud="9600">9600</button>
+                            <button type="button" class="baud-chip" data-baud="19200">19200</button>
+                            <button type="button" class="baud-chip" data-baud="38400">38400</button>
+                            <button type="button" class="baud-chip" data-baud="57600">57600</button>
+                            <button type="button" class="baud-chip active" data-baud="115200">115200</button>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="dataBits">数据位</label>
+                        <select id="dataBits">
+                            <option value="7">7</option>
+                            <option value="8" selected>8</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="stopBits">停止位</label>
+                        <select id="stopBits">
+                            <option value="1" selected>1</option>
+                            <option value="2">2</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="parity">校验位</label>
+                        <select id="parity">
+                            <option value="none" selected>None</option>
+                            <option value="even">Even</option>
+                            <option value="odd">Odd</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="config-actions">
+                    <button id="requestPort" class="btn btn-outline">点击 + 扫描端口</button>
+                    <button id="refreshPorts" class="btn btn-outline">刷新列表</button>
+                    <button id="connect" class="btn btn-success">连接串口</button>
+                    <button id="disconnect" class="btn btn-danger" disabled>断开连接</button>
+                    <button id="virtualDevice" class="btn btn-chip">虚拟设备</button>
+                </div>
+            </section>
+
+            <section class="card" aria-labelledby="send-title">
+                <h2 id="send-title">📤 数据发送</h2>
+                <div class="send-toolbar">
+                    <label class="toggle">
+                        <input type="checkbox" id="hexMode">
+                        HEX 发送模式
+                    </label>
+                    <div style="display:flex;gap:0.5rem;align-items:center;">
+                        <button class="btn btn-chip" id="macroBtn" type="button">宏指令</button>
+                        <button class="btn btn-chip" id="historyBtn" type="button">发送历史</button>
+                    </div>
+                </div>
+                <textarea id="sendTextarea" placeholder="输入要发送的数据..."></textarea>
+                <div class="form-grid" style="margin-top:0.75rem;">
+                    <div>
+                        <label for="lineEnding">换行符</label>
+                        <select id="lineEnding">
+                            <option value="none">无</option>
+                            <option value="rn">\\r\\n</option>
+                            <option value="n">\\n</option>
+                            <option value="r">\\r</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="sendInterval">定时发送 (ms)</label>
+                        <input type="number" id="sendInterval" min="50" step="50" value="1000">
+                    </div>
+                    <div style="display:flex;align-items:center;gap:0.35rem;">
+                        <label class="toggle" style="margin:0;">
+                            <input type="checkbox" id="autoSendToggle">
+                            <span>自动发送</span>
+                        </label>
+                    </div>
+                </div>
+                <div class="config-actions" style="margin-top:1rem;">
+                    <button class="btn btn-outline" id="clearSend">清空</button>
+                    <button class="btn btn-primary" id="sendData" disabled>发送数据</button>
+                </div>
+                <div class="history-panel" id="historyPanel">
+                    <p class="section-label" style="margin-bottom:0.4rem;">最近发送</p>
+                    <ul class="history-list" id="historyList"></ul>
+                </div>
+            </section>
+        </div>
+
+        <section class="card" aria-labelledby="receive-title" style="margin-top:1.5rem;">
+            <div class="receive-toolbar">
+                <h2 id="receive-title">⬇️ 数据接收</h2>
+                <div class="view-tabs">
+                    <button class="tab-btn active" data-target="text" id="textTab">文本视图</button>
+                    <button class="tab-btn" data-target="hex" id="hexTab">16 进制视图</button>
+                </div>
+                <select id="encodingSelect" class="btn-chip">
+                    <option value="utf-8" selected>UTF-8</option>
+                    <option value="gbk">GBK</option>
+                    <option value="ascii">ASCII</option>
+                </select>
+            </div>
+            <div class="form-grid">
+                <div style="grid-column: span 2; display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+                    <input type="text" id="filterInput" placeholder="筛选 / 高亮内容..." style="flex:1;">
+                    <button class="btn btn-chip" id="filterClear">清空筛选</button>
+                </div>
+                <label class="toggle">
+                    <input type="checkbox" id="timestampToggle" checked>
+                    显示时间戳
+                </label>
+                <label class="toggle">
+                    <input type="checkbox" id="highlightToggle" checked>
+                    高亮匹配
+                </label>
+                <label class="toggle">
+                    <input type="checkbox" id="autoScrollToggle" checked>
+                    自动滚动
+                </label>
+            </div>
+            <div id="textView" class="receive-output empty">等待数据接收...</div>
+            <div id="hexView" class="receive-output hidden empty">等待数据接收...</div>
+            <div class="config-actions" style="margin-top:0.9rem;">
+                <button class="btn btn-outline" id="pauseResume">暂停</button>
+                <button class="btn btn-outline" id="receiveClear">清空</button>
+                <button class="btn btn-outline" id="exportData">导出</button>
+            </div>
+        </section>
+
+        <section class="card" aria-labelledby="visual-title" style="margin-top:1.5rem;">
+            <div class="waveform-toolbar">
+                <h2 id="visual-title">📈 波形可视化</h2>
+                <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;">
+                    <select id="waveformMode" class="btn-chip">
+                        <option value="sine">正弦波</option>
+                        <option value="square">方波</option>
+                        <option value="saw">锯齿波</option>
+                    </select>
+                    <button class="btn btn-chip" id="waveformClear">清空</button>
+                </div>
+            </div>
+            <canvas id="waveformCanvas" width="900" height="220"></canvas>
+        </section>
+
+        <section class="card" aria-labelledby="guide-title" style="margin-top:1.5rem;">
+            <h2 id="guide-title">ℹ️ 使用说明</h2>
+            <ol style="margin-left:1.25rem;color:var(--text);">
+                <li>请使用支持 Web Serial API 的 Chromium 内核浏览器（Chrome 89+ / Edge 89+ / Opera 76+）。Safari 与 Firefox 暂不支持。</li>
+                <li>点击「连接串口」后选择设备，浏览器会自动弹出权限请求，允许即可，无需安装任何驱动。</li>
+            </ol>
+            <p style="margin-top:1rem;color:var(--muted);">提示：页面切换或关闭会自动断开串口，避免端口被长期占用。</p>
+        </section>
+    </main>
+
+    <footer>
+        浏览器需支持 Web Serial API（Chrome/Edge/Opera 89+）。Safari / Firefox 暂未开放。
+    </footer>
+
+    <script src="app.js"></script>
+</body>
+</html>

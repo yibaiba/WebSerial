@@ -1,0 +1,17 @@
+{
+    # We'll explicitly control listeners/ports
+    auto_https off
+}
+
+# HTTP entrypoint (80) → force HTTPS on 8443
+http://localhost, http://192.168.1.100 {
+    redir https://{host}:8443{uri} permanent
+}
+
+# HTTPS listener on 8443 for localhost + LAN IP
+https://localhost:8443, https://192.168.1.100:8443 {
+    tls internal
+    root * /srv
+    file_server browse
+    listen :8443
+}
